@@ -1,5 +1,6 @@
 *.log
 *.png
+!samples/*.png
 .venv/*
 */__pycache__/*
 .DS_Store
