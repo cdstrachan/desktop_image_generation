@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wallpaper-fractals"
+version = "0.21.0"
+description = "Procedural desktop wallpaper generator: fractals, geometric patterns, Islamic-inspired tiling, rosettes, Penrose tiling, hyperbolic tessellation, low-poly facets, crystal facets, generalized tessellations, hexagonal mosaics, and Platonic solids with colored solid faces."
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "Pillow>=10.0"]
+
+[project.scripts]
+wallpaper-gen = "wallpaper_gen.cli:main"
