@@ -59,7 +59,7 @@ def launch_gui() -> int:
     line_lightness_text_var = tk.StringVar(value="0.0")
 
     styles = [
-        "random", "fractal", "tiling", "geometric", "polyhedra", "platonic",
+        "random", "fractal", "tiling", "geometric", "polyhedra",
         "penrose", "hyperbolic", "lowpoly", "crystal", "rosette",
         "tessellation", "hexmosaic", "mixed"
     ]
@@ -342,7 +342,7 @@ def launch_gui() -> int:
             frame.pack_forget()
 
         style = style_var.get()
-        show_poly = style in {"random", "mixed", "polyhedra", "platonic"}
+        show_poly = style in {"random", "mixed", "polyhedra"}
         show_tess = style in {"random", "mixed", "tessellation"}
         show_penrose = style in {"random", "mixed", "penrose"}
         show_line = style in {"random", "mixed", "geometric", "tiling", "tessellation", "hexmosaic", "rosette", "penrose", "hyperbolic"}
@@ -460,7 +460,8 @@ def launch_gui() -> int:
         try:
             settings = current_settings()
             params, seed = build_params(preview=True, settings=settings)
-            img = render_wallpaper(**params)  # type: ignore[arg-type]
+            debug_info: dict[str, object] = {}
+            img = render_wallpaper(**params, debug_info=debug_info)  # type: ignore[arg-type]
             img.thumbnail((1100, 760))
             tk_img = ImageTk.PhotoImage(img)
             preview_label.configure(image=tk_img)
@@ -468,9 +469,12 @@ def launch_gui() -> int:
             preview_holder["settings"] = settings
             preview_holder["seed"] = seed
             preview_holder["palette_name"] = params["palette"].name
+            resolved_style = str(debug_info.get("resolved_style", params["style"]))
+            requested_style = str(params["style"])
+            style_text = f"random -> {resolved_style}" if requested_style == "random" else resolved_style
             status_var.set(
                 f"Preview seed={seed} palette={params['palette'].name} "
-                f"style={params['style']} size={settings['width']}x{settings['height']}"
+                f"style={style_text} size={settings['width']}x{settings['height']}"
             )
         except Exception as exc:
             messagebox.showerror("Preview failed", str(exc))

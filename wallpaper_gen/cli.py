@@ -19,7 +19,7 @@ GAP_MODES = ("random", "white", "sheet", "per_octagon")
 
 
 def _style(value: str) -> Style:
-    allowed = {"random", "fractal", "tiling", "geometric", "polyhedra", "platonic", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "hexmosaic", "tessellation"}
+    allowed = {"random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "hexmosaic", "tessellation"}
     if value not in allowed:
         raise argparse.ArgumentTypeError(f"style must be one of: {', '.join(sorted(allowed))}")
     return value  # type: ignore[return-value]
@@ -150,8 +150,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Generate procedural desktop wallpapers: fractals, geometric patterns, Islamic-inspired tiling, rosettes, generalized tessellations, Penrose-style tiling, hyperbolic tessellation, low-poly facets, crystal facets, and Platonic solids.")
     parser.add_argument("--width", "--screen-width", dest="width", type=int, default=2048, help="Screen width / image width in pixels. Default: 2048")
     parser.add_argument("--height", "--screen-height", dest="height", type=int, default=1152, help="Screen height / image height in pixels. Default: 1152")
-    parser.add_argument("--style", type=_style, default="random", help="random, fractal, tiling, geometric, polyhedra, platonic, penrose, hyperbolic, lowpoly, crystal, rosette, tessellation, hexmosaic, or mixed")
-    parser.add_argument("--solid", type=_solid, default="random", help="For polyhedra/platonic: tetrahedron, cube, octahedron, icosahedron, dodecahedron, random, or mix")
+    parser.add_argument("--style", type=_style, default="random", help="random, fractal, tiling, geometric, polyhedra, penrose, hyperbolic, lowpoly, crystal, rosette, tessellation, hexmosaic, or mixed")
+    parser.add_argument("--solid", type=_solid, default="random", help="For polyhedra: tetrahedron, cube, octahedron, icosahedron, dodecahedron, random, or mix")
     parser.add_argument("--tiling", type=_tiling, default="random", help="For tessellation: random, hex, square, triangle, square_octagon, square_octagon_triangles, trihexagonal, rhombille, or cairo. Default: random")
     parser.add_argument("--polyhedra-render", type=_poly_mode, default="random", help="For polyhedra: wire, solid, both, or random. Solid/both uses different palette colors on faces. Default: random")
     parser.add_argument("--polyhedra-opacity", type=_poly_opacity, default="random", help="For solid polyhedra faces: random, 0..1 opacity fraction, or 0..255 alpha. Default: random")

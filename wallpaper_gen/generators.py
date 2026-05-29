@@ -22,7 +22,7 @@ from .drawing import (
 from .math3d import SolidName, all_solid_names, make_solid, project, random_rotation, rotate
 from .palettes import Palette, add_vignette, gradient_lookup, lerp_color, random_palette
 
-Style = Literal["random", "fractal", "tiling", "geometric", "polyhedra", "platonic", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "hexmosaic", "tessellation"]
+Style = Literal["random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "hexmosaic", "tessellation"]
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
 
 
@@ -320,43 +320,45 @@ def render_wallpaper(
     square_octagon_circle_mode: SquareOctagonCircleMode = "random",
     square_octagon_split_mode: SquareOctagonSplitMode = "random",
     square_octagon_gap_mode: SquareOctagonGapMode = "random",
+    debug_info: dict[str, object] | None = None,
 ) -> Image.Image:
     palette = palette or random_palette(rng)
     resolved_line_width = _resolve_line_width(line_width, rng)
     resolved_line_visibility = _resolve_line_visibility(line_visibility, rng)
     resolved_line_lightness = _resolve_line_lightness(line_lightness, rng)
     resolved_penrose_symmetry = _resolve_penrose_symmetry(penrose_symmetry, rng)
-    if style == "random":
-        style = rng.choice(["fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "tessellation"])  # type: ignore[assignment]
-    if style == "platonic":
-        style = "polyhedra"  # type: ignore[assignment]
+    resolved_style = style
+    if resolved_style == "random":
+        resolved_style = rng.choice(["fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "tessellation"])  # type: ignore[assignment]
+    if debug_info is not None:
+        debug_info["resolved_style"] = resolved_style
 
-    if style == "fractal":
+    if resolved_style == "fractal":
         img = fractal_wallpaper(width, height, rng, palette)
-    elif style == "tiling":
+    elif resolved_style == "tiling":
         img = islamic_inspired_tiling(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
-    elif style == "geometric":
+    elif resolved_style == "geometric":
         img = geometric_wallpaper(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
-    elif style == "polyhedra":
+    elif resolved_style == "polyhedra":
         img = platonic_solid_wallpaper(width, height, rng, palette, supersample, solid, polyhedra_render, polyhedra_opacity)
-    elif style == "mixed":
+    elif resolved_style == "mixed":
         img = mixed_wallpaper(width, height, rng, palette, supersample, solid, polyhedra_render, polyhedra_opacity, tiling, tess_outline_width, resolved_line_width, resolved_line_visibility, resolved_line_lightness, resolved_penrose_symmetry, square_octagon_circle_mode, square_octagon_split_mode, square_octagon_gap_mode)
-    elif style == "penrose":
+    elif resolved_style == "penrose":
         img = penrose_style_quasiperiodic_tiling(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness, symmetry=resolved_penrose_symmetry)
-    elif style == "hyperbolic":
+    elif resolved_style == "hyperbolic":
         img = hyperbolic_tessellation_wallpaper(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
-    elif style == "lowpoly":
+    elif resolved_style == "lowpoly":
         img = lowpoly_wallpaper(width, height, rng, palette, supersample)
-    elif style == "crystal":
+    elif resolved_style == "crystal":
         img = crystal_wallpaper(width, height, rng, palette, supersample)
-    elif style == "rosette":
+    elif resolved_style == "rosette":
         img = rosette_wallpaper(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
-    elif style == "tessellation":
+    elif resolved_style == "tessellation":
         img = tessellation_wallpaper(width, height, rng, palette, supersample, tiling=tiling, outline_scale=tess_outline_width, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness, circle_mode=square_octagon_circle_mode, split_mode=square_octagon_split_mode, gap_mode=square_octagon_gap_mode)
-    elif style == "hexmosaic":
+    elif resolved_style == "hexmosaic":
         img = tessellation_wallpaper(width, height, rng, palette, supersample, tiling="hex", outline_scale=tess_outline_width, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness, circle_mode=square_octagon_circle_mode, split_mode=square_octagon_split_mode, gap_mode=square_octagon_gap_mode)
     else:
-        raise ValueError(f"Unknown style: {style}")
+        raise ValueError(f"Unknown style: {resolved_style}")
     return _finish(img, brightness, saturation)
 
 
