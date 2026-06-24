@@ -62,6 +62,8 @@ Click any medium preview to open the full-size image.
 - lowpoly: faceted low-poly gradient fields.
 - crystal: vivid angular shard and facet compositions.
 - rosette: radial star rosette compositions.
+- mandala: layered radial mandala petals, spokes, and rings.
+- spirograph: hypotrochoid/epitrochoid-style looping curves.
 - tessellation: generalized tessellation generator with multiple tilings.
 - hexmosaic: hex-focused tessellation preset.
 - mixed: blends multiple generators together.
@@ -97,6 +99,13 @@ python -m wallpaper_gen [arguments]
   - negative darkens lines
   - positive lightens lines
 
+### Spirograph Controls
+
+- --spirograph-detail: random, normal, high, or extreme.
+  - normal renders faster
+  - high balances quality and speed
+  - extreme maximizes detail
+
 ### Polyhedra Controls
 
 - --solid: tetrahedron, cube, octahedron, icosahedron, dodecahedron, random, or mix.
@@ -129,6 +138,8 @@ python -m wallpaper_gen [arguments]
 ```bash
 python -m wallpaper_gen --style random --out wallpaper.png
 python -m wallpaper_gen --style geometric --seed 42 --out geometric.png
+python -m wallpaper_gen --style mandala --seed 42 --out mandala.png
+python -m wallpaper_gen --style spirograph --seed 42 --out spirograph.png
 ```
 
 ### Batch Generation
@@ -149,6 +160,7 @@ python -m wallpaper_gen --style tessellation --tiling hex --palette-pack hex --o
 ```bash
 python -m wallpaper_gen --style hyperbolic --line-width 2.8 --line-visibility 2.0 --line-lightness 0.2 --out hyper_bold.png
 python -m wallpaper_gen --style penrose --line-width 0.5 --line-visibility 0.7 --line-lightness -0.5 --out penrose_subtle.png
+python -m wallpaper_gen --style spirograph --spirograph-detail extreme --out spirograph_extreme.png
 ```
 
 ### Penrose Variants

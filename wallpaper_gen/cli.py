@@ -16,10 +16,11 @@ TILING_MODES = ("random", "hex", "square", "triangle", "square_octagon", "square
 CIRCLE_MODES = ("random", "white", "colours")
 SPLIT_MODES = ("random", "white", "colours")
 GAP_MODES = ("random", "white", "sheet", "per_octagon")
+SPIROGRAPH_DETAIL_MODES = ("random", "normal", "high", "extreme")
 
 
 def _style(value: str) -> Style:
-    allowed = {"random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "hexmosaic", "tessellation"}
+    allowed = {"random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "hexmosaic", "tessellation"}
     if value not in allowed:
         raise argparse.ArgumentTypeError(f"style must be one of: {', '.join(sorted(allowed))}")
     return value  # type: ignore[return-value]
@@ -94,6 +95,12 @@ def _gap_mode(value: str) -> str:
     return value
 
 
+def _spirograph_detail(value: str) -> str:
+    if value not in SPIROGRAPH_DETAIL_MODES:
+        raise argparse.ArgumentTypeError(f"spirograph detail must be one of: {', '.join(SPIROGRAPH_DETAIL_MODES)}")
+    return value
+
+
 def _line_width(value: str) -> float | str:
     text = value.strip().lower()
     if text in ("random", "rand"):
@@ -147,10 +154,10 @@ def _penrose_symmetry(value: str) -> int | str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Generate procedural desktop wallpapers: fractals, geometric patterns, Islamic-inspired tiling, rosettes, generalized tessellations, Penrose-style tiling, hyperbolic tessellation, low-poly facets, crystal facets, and Platonic solids.")
+    parser = argparse.ArgumentParser(description="Generate procedural desktop wallpapers: fractals, geometric patterns, Islamic-inspired tiling, rosettes, mandalas, spirographs, generalized tessellations, Penrose-style tiling, hyperbolic tessellation, low-poly facets, crystal facets, and Platonic solids.")
     parser.add_argument("--width", "--screen-width", dest="width", type=int, default=2048, help="Screen width / image width in pixels. Default: 2048")
     parser.add_argument("--height", "--screen-height", dest="height", type=int, default=1152, help="Screen height / image height in pixels. Default: 1152")
-    parser.add_argument("--style", type=_style, default="random", help="random, fractal, tiling, geometric, polyhedra, penrose, hyperbolic, lowpoly, crystal, rosette, tessellation, hexmosaic, or mixed")
+    parser.add_argument("--style", type=_style, default="random", help="random, fractal, tiling, geometric, polyhedra, penrose, hyperbolic, lowpoly, crystal, rosette, mandala, spirograph, tessellation, hexmosaic, or mixed")
     parser.add_argument("--solid", type=_solid, default="random", help="For polyhedra: tetrahedron, cube, octahedron, icosahedron, dodecahedron, random, or mix")
     parser.add_argument("--tiling", type=_tiling, default="random", help="For tessellation: random, hex, square, triangle, square_octagon, square_octagon_triangles, trihexagonal, rhombille, or cairo. Default: random")
     parser.add_argument("--polyhedra-render", type=_poly_mode, default="random", help="For polyhedra: wire, solid, both, or random. Solid/both uses different palette colors on faces. Default: random")
@@ -165,6 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--line-width", type=_line_width, default="random", help="Line thickness multiplier for line-driven styles (geometric/tiling/tessellation/rosette), or random. Typical range 0.2..5.0.")
     parser.add_argument("--line-visibility", type=_line_visibility, default="random", help="Line alpha multiplier, or random. Typical range 0..5.")
     parser.add_argument("--line-lightness", type=_line_lightness, default="random", help="Line color shift from -1..1, or random. Negative darkens lines, positive lightens lines.")
+    parser.add_argument("--spirograph-detail", type=_spirograph_detail, default="high", help="For spirograph: random, normal, high, or extreme detail. Default: high")
     parser.add_argument("--penrose-symmetry", type=_penrose_symmetry, default="random", help="For penrose style: random or integer >= 5. Use 6 for a six-sided variant.")
     parser.add_argument("--square-octagon-circle-mode", type=_circle_mode, default="random", help="For square_octagon and square_octagon_triangles: controls the large open octagon fill: random, white, or colours. Default: random")
     parser.add_argument("--square-octagon-split-mode", type=_split_mode, default="random", help="For square_octagon_triangles: controls the triangle wedges inside split octagons: random, white, or colours. Default: random")
@@ -206,10 +214,10 @@ def main(argv: list[str] | None = None) -> int:
         seed = base_seed + i
         rng = random.Random(seed)
         palette = args.palette or random_palette(rng, args.palette_pack)
-        img = render_wallpaper(width=args.width, height=args.height, style=args.style, rng=rng, palette=palette, supersample=args.supersample, solid=args.solid, brightness=args.brightness, polyhedra_render=args.polyhedra_render, polyhedra_opacity=args.polyhedra_opacity, tiling=args.tiling, saturation=args.saturation, tess_outline_width=args.tess_outline_width, line_width=args.line_width, line_visibility=args.line_visibility, line_lightness=args.line_lightness, penrose_symmetry=args.penrose_symmetry, square_octagon_circle_mode=args.square_octagon_circle_mode, square_octagon_split_mode=args.square_octagon_split_mode, square_octagon_gap_mode=args.square_octagon_gap_mode)
+        img = render_wallpaper(width=args.width, height=args.height, style=args.style, rng=rng, palette=palette, supersample=args.supersample, solid=args.solid, brightness=args.brightness, polyhedra_render=args.polyhedra_render, polyhedra_opacity=args.polyhedra_opacity, tiling=args.tiling, saturation=args.saturation, tess_outline_width=args.tess_outline_width, line_width=args.line_width, line_visibility=args.line_visibility, line_lightness=args.line_lightness, penrose_symmetry=args.penrose_symmetry, spirograph_detail=args.spirograph_detail, square_octagon_circle_mode=args.square_octagon_circle_mode, square_octagon_split_mode=args.square_octagon_split_mode, square_octagon_gap_mode=args.square_octagon_gap_mode)
         out_path = numbered_path(args.out, i + 1, args.batch)
         save_png(img, str(out_path))
-        print(f"saved={out_path} seed={seed} style={args.style} tiling={args.tiling} palette={palette.name} pack={palette.pack} solid={args.solid} polyhedra_render={args.polyhedra_render} polyhedra_opacity={args.polyhedra_opacity} brightness={args.brightness} saturation={args.saturation} tess_outline_width={args.tess_outline_width} line_width={args.line_width} line_visibility={args.line_visibility} line_lightness={args.line_lightness} penrose_symmetry={args.penrose_symmetry} square_octagon_circle_mode={args.square_octagon_circle_mode} square_octagon_split_mode={args.square_octagon_split_mode} square_octagon_gap_mode={args.square_octagon_gap_mode}")
+        print(f"saved={out_path} seed={seed} style={args.style} tiling={args.tiling} palette={palette.name} pack={palette.pack} solid={args.solid} polyhedra_render={args.polyhedra_render} polyhedra_opacity={args.polyhedra_opacity} brightness={args.brightness} saturation={args.saturation} tess_outline_width={args.tess_outline_width} line_width={args.line_width} line_visibility={args.line_visibility} line_lightness={args.line_lightness} spirograph_detail={args.spirograph_detail} penrose_symmetry={args.penrose_symmetry} square_octagon_circle_mode={args.square_octagon_circle_mode} square_octagon_split_mode={args.square_octagon_split_mode} square_octagon_gap_mode={args.square_octagon_gap_mode}")
     return 0
 
 

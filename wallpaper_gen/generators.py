@@ -22,7 +22,7 @@ from .drawing import (
 from .math3d import SolidName, all_solid_names, make_solid, project, random_rotation, rotate
 from .palettes import Palette, add_vignette, gradient_lookup, lerp_color, random_palette
 
-Style = Literal["random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "hexmosaic", "tessellation"]
+Style = Literal["random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "hexmosaic", "tessellation"]
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
 
 
@@ -31,6 +31,7 @@ TilingKind = Literal["random", "hex", "square", "triangle", "square_octagon", "s
 SquareOctagonCircleMode = Literal["random", "white", "colours"]
 SquareOctagonSplitMode = Literal["random", "white", "colours"]
 SquareOctagonGapMode = Literal["random", "white", "sheet", "per_octagon"]
+SpirographDetail = Literal["random", "normal", "high", "extreme"]
 
 
 def _resolve_polyhedra_render(mode: PolyhedraRender, rng: random.Random) -> Literal["wire", "solid", "both"]:
@@ -299,6 +300,15 @@ def _resolve_penrose_symmetry(value: int | str, rng: random.Random) -> int:
     return max(5, int(value))
 
 
+def _resolve_spirograph_detail(value: SpirographDetail | str, rng: random.Random) -> Literal["normal", "high", "extreme"]:
+    text = str(value).strip().lower()
+    if text in ("random", "rand", ""):
+        return rng.choice(["normal", "high", "extreme"])
+    if text in ("normal", "high", "extreme"):
+        return text  # type: ignore[return-value]
+    raise ValueError("spirograph detail must be one of: random, normal, high, extreme")
+
+
 def render_wallpaper(
     width: int,
     height: int,
@@ -317,6 +327,7 @@ def render_wallpaper(
     line_visibility: float | str = "random",
     line_lightness: float | str = "random",
     penrose_symmetry: int | str = "random",
+    spirograph_detail: SpirographDetail = "high",
     square_octagon_circle_mode: SquareOctagonCircleMode = "random",
     square_octagon_split_mode: SquareOctagonSplitMode = "random",
     square_octagon_gap_mode: SquareOctagonGapMode = "random",
@@ -327,9 +338,10 @@ def render_wallpaper(
     resolved_line_visibility = _resolve_line_visibility(line_visibility, rng)
     resolved_line_lightness = _resolve_line_lightness(line_lightness, rng)
     resolved_penrose_symmetry = _resolve_penrose_symmetry(penrose_symmetry, rng)
+    resolved_spirograph_detail = _resolve_spirograph_detail(spirograph_detail, rng)
     resolved_style = style
     if resolved_style == "random":
-        resolved_style = rng.choice(["fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "tessellation"])  # type: ignore[assignment]
+        resolved_style = rng.choice(["fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "tessellation"])  # type: ignore[assignment]
     if debug_info is not None:
         debug_info["resolved_style"] = resolved_style
 
@@ -342,7 +354,7 @@ def render_wallpaper(
     elif resolved_style == "polyhedra":
         img = platonic_solid_wallpaper(width, height, rng, palette, supersample, solid, polyhedra_render, polyhedra_opacity)
     elif resolved_style == "mixed":
-        img = mixed_wallpaper(width, height, rng, palette, supersample, solid, polyhedra_render, polyhedra_opacity, tiling, tess_outline_width, resolved_line_width, resolved_line_visibility, resolved_line_lightness, resolved_penrose_symmetry, square_octagon_circle_mode, square_octagon_split_mode, square_octagon_gap_mode)
+        img = mixed_wallpaper(width, height, rng, palette, supersample, solid, polyhedra_render, polyhedra_opacity, tiling, tess_outline_width, resolved_line_width, resolved_line_visibility, resolved_line_lightness, resolved_penrose_symmetry, resolved_spirograph_detail, square_octagon_circle_mode, square_octagon_split_mode, square_octagon_gap_mode)
     elif resolved_style == "penrose":
         img = penrose_style_quasiperiodic_tiling(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness, symmetry=resolved_penrose_symmetry)
     elif resolved_style == "hyperbolic":
@@ -353,6 +365,10 @@ def render_wallpaper(
         img = crystal_wallpaper(width, height, rng, palette, supersample)
     elif resolved_style == "rosette":
         img = rosette_wallpaper(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
+    elif resolved_style == "mandala":
+        img = mandala_wallpaper(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
+    elif resolved_style == "spirograph":
+        img = spirograph_wallpaper(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness, detail=resolved_spirograph_detail)
     elif resolved_style == "tessellation":
         img = tessellation_wallpaper(width, height, rng, palette, supersample, tiling=tiling, outline_scale=tess_outline_width, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness, circle_mode=square_octagon_circle_mode, split_mode=square_octagon_split_mode, gap_mode=square_octagon_gap_mode)
     elif resolved_style == "hexmosaic":
@@ -1171,6 +1187,298 @@ def rosette_wallpaper(
     return downsample(img.convert("RGB"), ss)
 
 
+def mandala_wallpaper(
+    width: int,
+    height: int,
+    rng: random.Random,
+    palette: Palette,
+    supersample: int = 2,
+    line_width_scale: float = 1.0,
+    line_visibility: float = 1.0,
+    line_lightness: float = 0.0,
+) -> Image.Image:
+    ss = max(1, int(supersample))
+    w, h = width * ss, height * ss
+    img = new_gradient_canvas(w, h, palette, rng)
+    img.alpha_composite(noisy_alpha_overlay(w, h, rng, opacity=5))
+
+    # Keep a strong, dominant focal mandala that occupies most of the canvas.
+    dominant_cx = w * 0.5 + rng.uniform(-w * 0.03, w * 0.03)
+    dominant_cy = h * 0.5 + rng.uniform(-h * 0.03, h * 0.03)
+    dominant_r = min(w, h) * rng.uniform(0.46, 0.58)
+
+    # Add a soft bright backdrop so the mandala feels luminous and foregrounded.
+    glow_backdrop = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gbd = ImageDraw.Draw(glow_backdrop)
+    for _ in range(rng.randint(4, 7)):
+        rr = dominant_r * rng.uniform(0.55, 1.25)
+        alpha = rng.randint(14, 30)
+        gbd.ellipse(
+            [dominant_cx - rr, dominant_cy - rr, dominant_cx + rr, dominant_cy + rr],
+            fill=rgba((255, 255, 255), alpha),
+        )
+    glow_backdrop = glow_backdrop.filter(ImageFilter.GaussianBlur(rng.uniform(1.0, 2.0) * ss))
+    img.alpha_composite(glow_backdrop)
+
+    cx, cy, base_r = dominant_cx, dominant_cy, dominant_r
+    rings = rng.randint(8, 13)
+    samples = 880
+    angle_offset = rng.random() * math.tau
+    for ring in range(rings):
+        t = (ring + 1) / rings
+        radial = base_r * (0.10 + 0.95 * t)
+        k1 = rng.choice([3, 4, 5, 6, 7, 8, 9, 10, 12])
+        k2 = rng.choice([2, 3, 4, 5, 6, 7])
+        a1 = rng.uniform(0.14, 0.34)
+        a2 = rng.uniform(0.06, 0.20)
+        a3 = rng.uniform(0.03, 0.09)
+        phase1 = angle_offset + rng.uniform(-0.22, 0.22)
+        phase2 = rng.uniform(0.0, math.tau)
+        phase3 = rng.uniform(0.0, math.tau)
+
+        pts: list[tuple[float, float]] = []
+        for s in range(samples + 1):
+            theta = math.tau * s / samples
+            mod = (
+                1.0
+                + a1 * math.cos(k1 * theta + phase1)
+                + a2 * math.sin(k2 * theta + phase2)
+                + a3 * math.cos((k1 + k2) * theta + phase3)
+            )
+            rr = radial * max(0.12, mod)
+            pts.append((cx + math.cos(theta) * rr, cy + math.sin(theta) * rr))
+
+        ring_base = palette.colors[(ring + 1) % len(palette.colors)]
+        ring_color = lerp_color(ring_base, (255, 255, 255), rng.uniform(0.18, 0.40))
+
+        if ring % 2 == 0:
+            fill = lerp_color(ring_color, (255, 255, 255), 0.28)
+            draw_soft_polygon(
+                img,
+                pts,
+                fill=rgba(fill, max(24, 78 - ring * 4)),
+                outline=None,
+                width=0,
+            )
+
+        draw_glow_line(
+            img,
+            pts,
+            _line_rgba(ring_color, max(44, 154 - ring * 7), line_visibility, line_lightness),
+            width=_scaled_line_width(ss * 0.72, line_width_scale),
+            glow=max(1, int(round(ss * 0.95))),
+        )
+
+        if rng.random() < 0.70:
+            rr = radial * rng.uniform(0.93, 1.07)
+            ImageDraw.Draw(img).ellipse(
+                [cx - rr, cy - rr, cx + rr, cy + rr],
+                outline=_line_rgba(palette.foreground, max(30, 112 - ring * 6), line_visibility, line_lightness),
+                width=_scaled_line_width(ss * 0.42, line_width_scale),
+            )
+
+    spokes = rng.choice([24, 30, 36, 48, 60])
+    for k in range(spokes):
+        theta = angle_offset + math.tau * k / spokes
+        p0 = (cx + math.cos(theta) * base_r * 0.04, cy + math.sin(theta) * base_r * 0.04)
+        p1 = (cx + math.cos(theta) * base_r * 1.12, cy + math.sin(theta) * base_r * 1.12)
+        draw_glow_line(
+            img,
+            [p0, p1],
+            _line_rgba(palette.colors[2 % len(palette.colors)], rng.randint(40, 82), line_visibility, line_lightness),
+            width=_scaled_line_width(ss * 0.34, line_width_scale),
+            glow=max(1, int(round(ss * 0.68))),
+        )
+
+    core = star_polygon(cx, cy, base_r * 0.11, base_r * 0.05, rng.choice([8, 10, 12, 16]), angle_offset)
+    draw_soft_polygon(
+        img,
+        core,
+        fill=rgba(lerp_color(palette.foreground, (255, 255, 255), 0.22), 178),
+        outline=_line_rgba(palette.colors[1 % len(palette.colors)], 196, line_visibility, line_lightness),
+        width=_scaled_line_width(ss * 0.86, line_width_scale),
+    )
+
+    halo = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(halo)
+    for _ in range(rng.randint(7, 12)):
+        rr = dominant_r * rng.uniform(0.72, 1.42)
+        ccx = dominant_cx + rng.uniform(-w * 0.06, w * 0.06)
+        ccy = dominant_cy + rng.uniform(-h * 0.06, h * 0.06)
+        hd.ellipse(
+            [ccx - rr, ccy - rr, ccx + rr, ccy + rr],
+            outline=_line_rgba(palette.foreground, rng.randint(12, 28), line_visibility, line_lightness),
+            width=_scaled_line_width(ss * 0.45, line_width_scale),
+        )
+    halo = halo.filter(ImageFilter.GaussianBlur(rng.uniform(0.7, 1.4) * ss))
+    img.alpha_composite(halo)
+
+    return downsample(img.convert("RGB"), ss)
+
+
+def spirograph_wallpaper(
+    width: int,
+    height: int,
+    rng: random.Random,
+    palette: Palette,
+    supersample: int = 2,
+    line_width_scale: float = 1.0,
+    line_visibility: float = 1.0,
+    line_lightness: float = 0.0,
+    detail: SpirographDetail = "high",
+) -> Image.Image:
+    ss = max(1, int(supersample))
+    w, h = width * ss, height * ss
+    img = new_gradient_canvas(w, h, palette, rng)
+    img.alpha_composite(noisy_alpha_overlay(w, h, rng, opacity=4))
+
+    cx = w * 0.5 + rng.uniform(-w * 0.03, w * 0.03)
+    cy = h * 0.5 + rng.uniform(-h * 0.03, h * 0.03)
+    base_r = min(w, h) * rng.uniform(0.44, 0.57)
+
+    back = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(back)
+    for _ in range(rng.randint(4, 7)):
+        rr = base_r * rng.uniform(0.48, 1.28)
+        bd.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=rgba((255, 255, 255), rng.randint(10, 20)))
+    back = back.filter(ImageFilter.GaussianBlur(rng.uniform(0.9, 1.8) * ss))
+    img.alpha_composite(back)
+
+    resolved_detail = _resolve_spirograph_detail(detail, rng)
+    if resolved_detail == "normal":
+        main_layer_range = (4, 7)
+        n_choices = [3, 4, 5, 6, 7, 8, 9, 10]
+        turn_choices = [2, 3, 4]
+        sample_base = int(1400 + 650 * ss)
+        sample_step = 120
+        fine_layer_range = (4, 7)
+        fine_n_choices = [8, 9, 10, 11, 12]
+        fine_turn_choices = [3, 4, 5]
+        fine_samples = int(900 + 420 * ss)
+        grid_range = (6, 10)
+    elif resolved_detail == "extreme":
+        main_layer_range = (12, 18)
+        n_choices = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        turn_choices = [4, 5, 6, 7]
+        sample_base = int(4200 + 1500 * ss)
+        sample_step = 280
+        fine_layer_range = (18, 26)
+        fine_n_choices = [10, 11, 12, 13, 14, 15, 16, 17, 18]
+        fine_turn_choices = [5, 6, 7]
+        fine_samples = int(2400 + 1100 * ss)
+        grid_range = (14, 22)
+    else:
+        main_layer_range = (8, 13)
+        n_choices = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        turn_choices = [3, 4, 5, 6]
+        sample_base = int(2800 + 1100 * ss)
+        sample_step = 220
+        fine_layer_range = (10, 16)
+        fine_n_choices = [9, 10, 11, 12, 13, 14, 15, 16]
+        fine_turn_choices = [4, 5, 6]
+        fine_samples = int(1600 + 700 * ss)
+        grid_range = (10, 16)
+
+    layers = rng.randint(main_layer_range[0], main_layer_range[1])
+    for i in range(layers):
+        n = rng.choice(n_choices)
+        r = base_r / (n + rng.uniform(0.20, 1.8))
+        R = r * n
+        d = r * rng.uniform(0.45, 2.90)
+        curve_type = rng.choice(["hypo", "epi"])
+        turns = n * rng.choice(turn_choices)
+        tmax = math.tau * turns
+        samples = int(sample_base + sample_step * i)
+        phase = rng.uniform(0.0, math.tau)
+
+        raw: list[tuple[float, float]] = []
+        max_radius = 0.0
+        for s in range(samples + 1):
+            t = (tmax * s / samples) + phase
+            if curve_type == "hypo":
+                x = (R - r) * math.cos(t) + d * math.cos(((R - r) / max(1e-6, r)) * t)
+                y = (R - r) * math.sin(t) - d * math.sin(((R - r) / max(1e-6, r)) * t)
+            else:
+                x = (R + r) * math.cos(t) - d * math.cos(((R + r) / max(1e-6, r)) * t)
+                y = (R + r) * math.sin(t) - d * math.sin(((R + r) / max(1e-6, r)) * t)
+            raw.append((x, y))
+            max_radius = max(max_radius, math.hypot(x, y))
+
+        scale = (base_r * rng.uniform(0.88, 1.22)) / max(1e-6, max_radius)
+        pts = [(cx + x * scale, cy + y * scale) for x, y in raw]
+
+        base_col = palette.colors[i % len(palette.colors)]
+        col = lerp_color(base_col, (255, 255, 255), rng.uniform(0.16, 0.34))
+        main_w = _scaled_line_width(ss * (0.42 + 0.07 * i), line_width_scale)
+        main_glow = max(1, int(round(ss * (0.95 + 0.12 * i))))
+        draw_glow_line(
+            img,
+            pts,
+            _line_rgba(col, rng.randint(78, 150), line_visibility, line_lightness),
+            width=main_w,
+            glow=main_glow,
+        )
+
+        # Add a thin highlight pass to increase perceived detail density.
+        if i % 2 == 0:
+            hi_col = lerp_color(col, (255, 255, 255), 0.24)
+            draw_glow_line(
+                img,
+                pts,
+                _line_rgba(hi_col, rng.randint(40, 84), line_visibility, line_lightness),
+                width=max(1, main_w - 1),
+                glow=max(1, int(round(main_glow * 0.7))),
+            )
+
+    # Fine interference curves for high-frequency spirograph detail.
+    fine_layers = rng.randint(fine_layer_range[0], fine_layer_range[1])
+    for i in range(fine_layers):
+        n = rng.choice(fine_n_choices)
+        r = base_r / (n + rng.uniform(0.18, 1.2))
+        R = r * n
+        d = r * rng.uniform(0.35, 1.10)
+        curve_type = rng.choice(["hypo", "epi"])
+        turns = n * rng.choice(fine_turn_choices)
+        tmax = math.tau * turns
+        samples = fine_samples
+        phase = rng.uniform(0.0, math.tau)
+
+        raw: list[tuple[float, float]] = []
+        max_radius = 0.0
+        for s in range(samples + 1):
+            t = (tmax * s / samples) + phase
+            if curve_type == "hypo":
+                x = (R - r) * math.cos(t) + d * math.cos(((R - r) / max(1e-6, r)) * t)
+                y = (R - r) * math.sin(t) - d * math.sin(((R - r) / max(1e-6, r)) * t)
+            else:
+                x = (R + r) * math.cos(t) - d * math.cos(((R + r) / max(1e-6, r)) * t)
+                y = (R + r) * math.sin(t) - d * math.sin(((R + r) / max(1e-6, r)) * t)
+            raw.append((x, y))
+            max_radius = max(max_radius, math.hypot(x, y))
+
+        scale = (base_r * rng.uniform(0.76, 1.08)) / max(1e-6, max_radius)
+        pts = [(cx + x * scale, cy + y * scale) for x, y in raw]
+        col = lerp_color(palette.colors[(i + 2) % len(palette.colors)], (255, 255, 255), rng.uniform(0.12, 0.30))
+        draw_glow_line(
+            img,
+            pts,
+            _line_rgba(col, rng.randint(22, 62), line_visibility, line_lightness),
+            width=_scaled_line_width(ss * 0.28, line_width_scale),
+            glow=max(1, int(round(ss * 0.52))),
+        )
+
+    grid_count = rng.randint(grid_range[0], grid_range[1])
+    for g in range(grid_count):
+        rr = base_r * (0.08 + 0.085 * g)
+        ImageDraw.Draw(img).ellipse(
+            [cx - rr, cy - rr, cx + rr, cy + rr],
+            outline=_line_rgba(palette.foreground, rng.randint(10, 30), line_visibility, line_lightness),
+            width=_scaled_line_width(ss * 0.30, line_width_scale),
+        )
+
+    return downsample(img.convert("RGB"), ss)
+
+
 def _hexagon_points(cx: float, cy: float, radius: float, angle: float = 0.0) -> list[tuple[float, float]]:
     return [
         (
@@ -1590,10 +1898,10 @@ def tessellation_wallpaper(width: int, height: int, rng: random.Random, palette:
     return square_octagon_tessellation_wallpaper(width, height, rng, palette, supersample, split_octagons=False, outline_scale=outline_scale, line_width_scale=line_width_scale, line_visibility=line_visibility, line_lightness=line_lightness, circle_mode=circle_mode, split_mode=split_mode, gap_mode=gap_mode)
 
 
-def mixed_wallpaper(width: int, height: int, rng: random.Random, palette: Palette, supersample: int = 2, solid: SolidName | Literal["random", "mix"] = "random", polyhedra_render: PolyhedraRender = "wire", polyhedra_opacity: float | int | str = "random", tiling: TilingKind = "random", tess_outline_width: float = 1.0, line_width: float = 1.0, line_visibility: float = 1.0, line_lightness: float = 0.0, penrose_symmetry: int | str = "random", square_octagon_circle_mode: SquareOctagonCircleMode = "random", square_octagon_split_mode: SquareOctagonSplitMode = "random", square_octagon_gap_mode: SquareOctagonGapMode = "random") -> Image.Image:
+def mixed_wallpaper(width: int, height: int, rng: random.Random, palette: Palette, supersample: int = 2, solid: SolidName | Literal["random", "mix"] = "random", polyhedra_render: PolyhedraRender = "wire", polyhedra_opacity: float | int | str = "random", tiling: TilingKind = "random", tess_outline_width: float = 1.0, line_width: float = 1.0, line_visibility: float = 1.0, line_lightness: float = 0.0, penrose_symmetry: int | str = "random", spirograph_detail: SpirographDetail = "high", square_octagon_circle_mode: SquareOctagonCircleMode = "random", square_octagon_split_mode: SquareOctagonSplitMode = "random", square_octagon_gap_mode: SquareOctagonGapMode = "random") -> Image.Image:
     base = fractal_wallpaper(width, height, rng, palette).convert("RGBA")
     resolved_penrose_symmetry = _resolve_penrose_symmetry(penrose_symmetry, rng)
-    overlay_style = rng.choice(["tiling", "polyhedra", "geometric", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "tessellation"])
+    overlay_style = rng.choice(["tiling", "polyhedra", "geometric", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "tessellation"])
     if overlay_style == "tiling":
         overlay = islamic_inspired_tiling(width, height, rng, palette, supersample, line_width_scale=line_width, line_visibility=line_visibility, line_lightness=line_lightness).convert("RGBA")
         alpha = rng.randint(55, 92)
@@ -1615,6 +1923,12 @@ def mixed_wallpaper(width: int, height: int, rng: random.Random, palette: Palett
     elif overlay_style == "rosette":
         overlay = rosette_wallpaper(width, height, rng, palette, supersample, line_width_scale=line_width, line_visibility=line_visibility, line_lightness=line_lightness).convert("RGBA")
         alpha = rng.randint(40, 76)
+    elif overlay_style == "mandala":
+        overlay = mandala_wallpaper(width, height, rng, palette, supersample, line_width_scale=line_width, line_visibility=line_visibility, line_lightness=line_lightness).convert("RGBA")
+        alpha = rng.randint(38, 74)
+    elif overlay_style == "spirograph":
+        overlay = spirograph_wallpaper(width, height, rng, palette, supersample, line_width_scale=line_width, line_visibility=line_visibility, line_lightness=line_lightness, detail=spirograph_detail).convert("RGBA")
+        alpha = rng.randint(36, 72)
     elif overlay_style == "tessellation":
         overlay = tessellation_wallpaper(width, height, rng, palette, supersample, tiling=tiling, outline_scale=tess_outline_width, line_width_scale=line_width, line_visibility=line_visibility, line_lightness=line_lightness, circle_mode=square_octagon_circle_mode, split_mode=square_octagon_split_mode, gap_mode=square_octagon_gap_mode).convert("RGBA")
         alpha = rng.randint(42, 82)

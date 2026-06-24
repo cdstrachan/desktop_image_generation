@@ -35,6 +35,7 @@ def launch_gui() -> int:
     penrose_symmetry_var = tk.StringVar(value="random")
     poly_mode_var = tk.StringVar(value="random")
     poly_opacity_var = tk.StringVar(value="random")
+    spirograph_detail_var = tk.StringVar(value="high")
     circle_mode_var = tk.StringVar(value="random")
     split_mode_var = tk.StringVar(value="random")
     gap_mode_var = tk.StringVar(value="random")
@@ -60,7 +61,7 @@ def launch_gui() -> int:
 
     styles = [
         "random", "fractal", "tiling", "geometric", "polyhedra",
-        "penrose", "hyperbolic", "lowpoly", "crystal", "rosette",
+        "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph",
         "tessellation", "hexmosaic", "mixed"
     ]
     tiling_modes = [
@@ -174,6 +175,8 @@ def launch_gui() -> int:
     tess_frame.columnconfigure(0, weight=1)
     penrose_frame = ttk.Frame(style_specific_frame)
     penrose_frame.columnconfigure(0, weight=1)
+    spirograph_frame = ttk.Frame(style_specific_frame)
+    spirograph_frame.columnconfigure(0, weight=1)
     line_frame = ttk.Frame(style_specific_frame)
     line_frame.columnconfigure(0, weight=1)
     line_frame.columnconfigure(1, weight=1)
@@ -235,6 +238,22 @@ def launch_gui() -> int:
         wraplength=320,
         justify="left",
     ).grid(row=penrose_row, column=0, sticky="w", pady=(2, 0))
+
+    spiro_row = 0
+    spiro_row = add_labeled_combo(
+        spirograph_frame,
+        "Spirograph detail",
+        spirograph_detail_var,
+        ["random", "normal", "high", "extreme"],
+        spiro_row,
+    )
+    ttk.Label(
+        spirograph_frame,
+        text="Controls complexity for spirograph style and mixed spirograph overlays.",
+        foreground="#666666",
+        wraplength=320,
+        justify="left",
+    ).grid(row=spiro_row, column=0, sticky="w", pady=(2, 0))
 
     ttk.Label(
         line_frame,
@@ -338,19 +357,22 @@ def launch_gui() -> int:
     ttk.Label(preview_frame, textvariable=status_var).pack(fill=tk.X, pady=(8, 0))
 
     def update_style_visibility(*_args) -> None:
-        for frame in (poly_frame, tess_frame, penrose_frame, line_frame):
+        for frame in (poly_frame, tess_frame, penrose_frame, spirograph_frame, line_frame):
             frame.pack_forget()
 
         style = style_var.get()
         show_poly = style in {"random", "mixed", "polyhedra"}
         show_tess = style in {"random", "mixed", "tessellation"}
         show_penrose = style in {"random", "mixed", "penrose"}
-        show_line = style in {"random", "mixed", "geometric", "tiling", "tessellation", "hexmosaic", "rosette", "penrose", "hyperbolic"}
+        show_spiro = style in {"random", "mixed", "spirograph"}
+        show_line = style in {"random", "mixed", "geometric", "tiling", "tessellation", "hexmosaic", "rosette", "mandala", "spirograph", "penrose", "hyperbolic"}
 
         if show_poly:
             poly_frame.pack(fill=tk.X, pady=(0, 10))
         if show_penrose:
             penrose_frame.pack(fill=tk.X, pady=(0, 10))
+        if show_spiro:
+            spirograph_frame.pack(fill=tk.X, pady=(0, 10))
         if show_line:
             line_frame.pack(fill=tk.X, pady=(0, 10))
         if show_tess:
@@ -360,7 +382,7 @@ def launch_gui() -> int:
             # hexmosaic is fixed hex mode; tess controls are not relevant.
             show_tess = False
 
-        if not show_poly and not show_tess and not show_penrose and not show_line:
+        if not show_poly and not show_tess and not show_penrose and not show_spiro and not show_line:
             mixed_hint.configure(text="No extra controls are needed for this style.")
         else:
             details = []
@@ -368,6 +390,8 @@ def launch_gui() -> int:
                 details.append("polyhedra")
             if show_penrose:
                 details.append("penrose")
+            if show_spiro:
+                details.append("spirograph")
             if show_line:
                 details.append("line")
             if show_tess:
@@ -396,6 +420,7 @@ def launch_gui() -> int:
             "square_octagon_split_mode": split_mode_var.get(),
             "square_octagon_gap_mode": gap_mode_var.get(),
             "tiling": tiling_var.get(),
+            "spirograph_detail": spirograph_detail_var.get(),
             "penrose_symmetry": penrose_symmetry_var.get(),
             "tess_outline_width": float(tess_outline_var.get()),
             "line_width": float(line_width_var.get()),
@@ -438,6 +463,7 @@ def launch_gui() -> int:
             "polyhedra_render": str(settings["polyhedra_render"]),
             "polyhedra_opacity": str(settings["polyhedra_opacity"]),
             "tiling": str(settings["tiling"]),
+            "spirograph_detail": str(settings["spirograph_detail"]),
             "penrose_symmetry": str(settings["penrose_symmetry"]),
             "tess_outline_width": float(settings["tess_outline_width"]),
             "line_width": float(settings["line_width"]),
