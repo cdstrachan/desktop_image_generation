@@ -53,6 +53,7 @@ Click any medium preview to open the full-size image.
 ## Available Styles
 
 - random: chooses a style each run.
+- gradient: multi-colour blends with randomly oriented circles, squares, lines, or rings.
 - fractal: Julia, Mandelbrot, or Burning Ship inspired fractal fields.
 - tiling: Islamic-inspired geometric lattice and star motifs.
 - geometric: layered lines, circles, polygons, and focal rings.
@@ -98,6 +99,27 @@ python -m wallpaper_gen [arguments]
 - --line-lightness: random or number -1..1.
   - negative darkens lines
   - positive lightens lines
+
+### Gradient Controls
+
+- --gradient-kind: random, linear, radial, square, or waves.
+- --gradient-shape: random, none, circles, squares, lines, rings, or mixed.
+- --gradient-color-a and --gradient-color-b: optional start/end colours as quoted `#RRGGBB`
+  values. Supply both to replace the palette with an ordered two-colour blend.
+- --gradient-softness: random or 0..5, default 1. At 0, colours meet at a hard boundary;
+  1 gives the normal smooth blend. Higher values broaden the transition, with 5
+  producing a very soft, low-contrast blend. Above 1, the full endpoint colours
+  lie beyond the image bounds, so the visible colours stay closer to the middle of the blend.
+- `random` chooses one softness value from 0..5 per wallpaper, repeatable with the seed.
+  In the GUI, enable `Random` beside the Softness slider.
+- `none` produces a clean gradient; `mixed` combines different shapes in one image.
+- Colour order, blend direction, shape positions, sizes, and rotations vary with the seed.
+- Uses the existing palette, palette pack, brightness, and saturation controls.
+- In the GUI, select `gradient` to reveal the Gradient blend and Gradient shapes controls.
+- Enable `A/B colours` and click the swatches to choose two colours. Leave it unchecked
+  to use the palette. The Softness slider applies to the background and shape fills,
+  not the shape edges. Brightness and saturation still affect the final colours;
+  set both to 1 for unchanged A/B endpoints on a plain gradient.
 
 ### Spirograph Controls
 
@@ -146,6 +168,17 @@ python -m wallpaper_gen --style spirograph --seed 42 --out spirograph.png
 
 ```bash
 python -m wallpaper_gen --style random --batch 6 --out wallpaper.png
+```
+
+### Gradient Variations
+
+```bash
+python -m wallpaper_gen --style gradient --batch 8 --out gradient.png
+python -m wallpaper_gen --style gradient --gradient-kind waves --gradient-shape mixed --palette pixel_coral --out waves.png
+python -m wallpaper_gen --style gradient --gradient-kind radial --gradient-shape circles --seed 42 --out circles.png
+python -m wallpaper_gen --style gradient --gradient-kind linear --gradient-shape lines --out lines.png
+python -m wallpaper_gen --style gradient --gradient-kind square --gradient-shape none --out square_blend.png
+python -m wallpaper_gen --style gradient --gradient-kind linear --gradient-shape none --gradient-color-a '#19bad5' --gradient-color-b '#ef5b6f' --gradient-softness 0.3 --brightness 1 --out two_colour.png
 ```
 
 ### Palette Packs

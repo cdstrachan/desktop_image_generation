@@ -20,10 +20,15 @@ from .drawing import (
     star_polygon,
 )
 from .math3d import SolidName, all_solid_names, make_solid, project, random_rotation, rotate
-from .palettes import Palette, add_vignette, gradient_lookup, lerp_color, random_palette
+from .palettes import Palette, add_vignette, gradient_lookup, hex_to_rgb, lerp_color, random_palette
 
-Style = Literal["random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "hexmosaic", "tessellation"]
+Style = Literal["random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "hexmosaic", "tessellation", "gradient"]
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
+
+GradientKind = Literal['random', 'linear', 'radial', 'square', 'waves']
+GradientShape = Literal['random', 'none', 'circles', 'squares', 'lines', 'rings', 'mixed']
+GRADIENT_KINDS = ('random', 'linear', 'radial', 'square', 'waves')
+GRADIENT_SHAPES = ('random', 'none', 'circles', 'squares', 'lines', 'rings', 'mixed')
 
 
 PolyhedraRender = Literal["wire", "solid", "both", "random"]
@@ -332,6 +337,11 @@ def render_wallpaper(
     square_octagon_split_mode: SquareOctagonSplitMode = "random",
     square_octagon_gap_mode: SquareOctagonGapMode = "random",
     debug_info: dict[str, object] | None = None,
+    gradient_kind: GradientKind = 'random',
+    gradient_shape: GradientShape = 'random',
+    gradient_color_a: str | None = None,
+    gradient_color_b: str | None = None,
+    gradient_softness: float | str = 1.0,
 ) -> Image.Image:
     palette = palette or random_palette(rng)
     resolved_line_width = _resolve_line_width(line_width, rng)
@@ -341,12 +351,17 @@ def render_wallpaper(
     resolved_spirograph_detail = _resolve_spirograph_detail(spirograph_detail, rng)
     resolved_style = style
     if resolved_style == "random":
-        resolved_style = rng.choice(["fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "tessellation"])  # type: ignore[assignment]
+        resolved_style = rng.choice(["fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "tessellation", "gradient"])  # type: ignore[assignment]
     if debug_info is not None:
         debug_info["resolved_style"] = resolved_style
 
     if resolved_style == "fractal":
         img = fractal_wallpaper(width, height, rng, palette)
+    elif resolved_style == 'gradient':
+        img = gradient_wallpaper(
+            width, height, rng, palette, supersample, gradient_kind, gradient_shape,
+            gradient_color_a, gradient_color_b, gradient_softness,
+        )
     elif resolved_style == "tiling":
         img = islamic_inspired_tiling(width, height, rng, palette, supersample, line_width_scale=resolved_line_width, line_visibility=resolved_line_visibility, line_lightness=resolved_line_lightness)
     elif resolved_style == "geometric":
@@ -376,6 +391,128 @@ def render_wallpaper(
     else:
         raise ValueError(f"Unknown style: {resolved_style}")
     return _finish(img, brightness, saturation)
+
+
+def _gradient_image(
+    width: int,
+    height: int,
+    rng: random.Random,
+    palette: Palette,
+    kind: str,
+    softness: float = 1.0,
+    shuffle_colors: bool = True,
+) -> Image.Image:
+    angle = rng.uniform(0.0, math.tau)
+    scale = max(1, min(width, height))
+    horizontal = (
+        np.arange(width, dtype=np.float32)[None, :] - width * rng.uniform(0.25, 0.75)
+    ) / scale
+    vertical = (
+        np.arange(height, dtype=np.float32)[:, None] - height * rng.uniform(0.25, 0.75)
+    ) / scale
+    along = horizontal * math.cos(angle) + vertical * math.sin(angle)
+    across = -horizontal * math.sin(angle) + vertical * math.cos(angle)
+    if kind == 'radial':
+        values = np.hypot(along, across)
+    elif kind == 'square':
+        values = np.maximum(np.abs(along), np.abs(across))
+    elif kind == 'waves':
+        values = along + 0.18 * np.sin(across * rng.uniform(5.0, 12.0))
+    else:
+        values = along
+    values = (values - values.min()) / max(1e-9, float(values.max() - values.min()))
+    values = values * values * (3.0 - 2.0 * values)
+    colors = list(palette.colors)
+    if shuffle_colors:
+        rng.shuffle(colors)
+    if softness < 1.0 and len(colors) > 1:
+        positions = values * (len(colors) - 1)
+        stops = np.minimum(np.floor(positions), len(colors) - 2)
+        fractions = positions - stops
+        if softness == 0.0:
+            fractions = (fractions >= 0.5).astype(np.float32)
+        else:
+            fractions = np.clip((fractions - 0.5) / softness + 0.5, 0.0, 1.0)
+        values = (stops + fractions) / (len(colors) - 1)
+    elif softness > 1.0:
+        values = (values - 0.5) / softness + 0.5
+    blend_palette = Palette(palette.name, tuple(colors), palette.pack)
+    return Image.fromarray(gradient_lookup(values, blend_palette)).convert('RGBA')
+
+
+def gradient_wallpaper(
+    width: int,
+    height: int,
+    rng: random.Random,
+    palette: Palette,
+    supersample: int = 2,
+    kind: GradientKind = 'random',
+    shape: GradientShape = 'random',
+    color_a: str | None = None,
+    color_b: str | None = None,
+    softness: float | str = 1.0,
+) -> Image.Image:
+    if kind not in GRADIENT_KINDS:
+        raise ValueError(f'Unknown gradient kind: {kind}')
+    if shape not in GRADIENT_SHAPES:
+        raise ValueError(f'Unknown gradient shape: {shape}')
+    softness = rng.uniform(0.0, 5.0) if softness == 'random' else float(softness)
+    if not 0.0 <= softness <= 5.0:
+        raise ValueError('Gradient softness must be between 0 and 5.')
+    if (color_a is None) != (color_b is None):
+        raise ValueError('Provide both gradient colours A and B, or neither.')
+    shuffle_colors = color_a is None
+    if color_a is not None and color_b is not None:
+        palette = Palette('custom_gradient', (hex_to_rgb(color_a), hex_to_rgb(color_b)))
+    resolved_kind = rng.choice(GRADIENT_KINDS[1:]) if kind == 'random' else kind
+    resolved_shape = rng.choice(GRADIENT_SHAPES[1:]) if shape == 'random' else shape
+    canvas = _gradient_image(
+        width, height, rng, palette, resolved_kind, softness, shuffle_colors
+    )
+    if resolved_shape == 'none':
+        return canvas
+
+    scale = max(1, min(4, int(supersample)))
+    unit = min(width, height)
+    shape_choices = ('circles', 'squares', 'lines', 'rings')
+    for _ in range(rng.randint(9, 20)):
+        current_shape = rng.choice(shape_choices) if resolved_shape == 'mixed' else resolved_shape
+        size = max(4, int(unit * rng.uniform(0.12, 0.48)))
+        tile_width = size
+        tile_height = size
+        if current_shape == 'lines':
+            tile_width = max(4, int(unit * rng.uniform(0.30, 1.10)))
+            tile_height = max(3, int(unit * rng.uniform(0.008, 0.045)))
+        tile = _gradient_image(
+            tile_width * scale, tile_height * scale, rng, palette, resolved_kind,
+            softness, shuffle_colors,
+        )
+        mask = Image.new('L', tile.size, 0)
+        draw = ImageDraw.Draw(mask)
+        bounds = (0, 0, tile.width - 1, tile.height - 1)
+        opacity = rng.randint(155, 235)
+        if current_shape in ('circles', 'rings'):
+            draw.ellipse(bounds, fill=opacity)
+            if current_shape == 'rings':
+                inset = max(1, int(tile.width * rng.uniform(0.08, 0.22)))
+                draw.ellipse(
+                    (inset, inset, tile.width - 1 - inset, tile.height - 1 - inset),
+                    fill=0,
+                )
+        elif current_shape == 'lines':
+            draw.rounded_rectangle(bounds, radius=tile.height // 2, fill=opacity)
+        else:
+            draw.rectangle(bounds, fill=opacity)
+        tile.putalpha(mask)
+        tile = tile.rotate(rng.uniform(0.0, 360.0), Image.Resampling.BICUBIC, expand=True)
+        tile = tile.resize(
+            (max(1, tile.width // scale), max(1, tile.height // scale)),
+            Image.Resampling.LANCZOS,
+        )
+        center_x = int(rng.uniform(0.0, 1.0) * width)
+        center_y = int(rng.uniform(0.0, 1.0) * height)
+        canvas.alpha_composite(tile, (center_x - tile.width // 2, center_y - tile.height // 2))
+    return canvas
 
 
 def fractal_wallpaper(width: int, height: int, rng: random.Random, palette: Palette) -> Image.Image:

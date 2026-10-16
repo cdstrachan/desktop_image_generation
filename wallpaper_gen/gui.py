@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import ImageTk
 
-from .generators import render_wallpaper
+from .generators import GRADIENT_KINDS, GRADIENT_SHAPES, render_wallpaper
 from .math3d import all_solid_names
 from .palettes import all_pack_names, get_palette, palette_names, random_palette
 
@@ -14,7 +14,7 @@ from .palettes import all_pack_names, get_palette, palette_names, random_palette
 def launch_gui() -> int:
     try:
         import tkinter as tk
-        from tkinter import filedialog, messagebox, ttk
+        from tkinter import colorchooser, filedialog, messagebox, ttk
     except Exception as exc:
         raise SystemExit(f"Tkinter GUI is unavailable on this system: {exc}") from exc
 
@@ -39,6 +39,14 @@ def launch_gui() -> int:
     circle_mode_var = tk.StringVar(value="random")
     split_mode_var = tk.StringVar(value="random")
     gap_mode_var = tk.StringVar(value="random")
+    gradient_kind_var = tk.StringVar(value='random')
+    gradient_shape_var = tk.StringVar(value='random')
+    gradient_two_color_var = tk.BooleanVar(value=False)
+    gradient_color_a_var = tk.StringVar(value='#19bad5')
+    gradient_color_b_var = tk.StringVar(value='#ef5b6f')
+    gradient_softness_var = tk.DoubleVar(value=1.0)
+    gradient_softness_random_var = tk.BooleanVar(value=False)
+    gradient_softness_text_var = tk.StringVar(value='1.00')
 
     width_var = tk.StringVar(value="2048")
     height_var = tk.StringVar(value="1152")
@@ -62,7 +70,7 @@ def launch_gui() -> int:
     styles = [
         "random", "fractal", "tiling", "geometric", "polyhedra",
         "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph",
-        "tessellation", "hexmosaic", "mixed"
+        "tessellation", "hexmosaic", "mixed", "gradient"
     ]
     tiling_modes = [
         "random", "hex", "square", "triangle", "square_octagon",
@@ -177,6 +185,72 @@ def launch_gui() -> int:
     penrose_frame.columnconfigure(0, weight=1)
     spirograph_frame = ttk.Frame(style_specific_frame)
     spirograph_frame.columnconfigure(0, weight=1)
+    gradient_frame = ttk.Frame(style_specific_frame)
+    gradient_frame.columnconfigure(0, weight=1)
+    gradient_row = add_labeled_combo(
+        gradient_frame, 'Gradient blend', gradient_kind_var, GRADIENT_KINDS, 0
+    )
+    gradient_row = add_labeled_combo(
+        gradient_frame, 'Gradient shapes', gradient_shape_var, GRADIENT_SHAPES, gradient_row
+    )
+    color_swatches = []
+
+    def update_gradient_color_mode() -> None:
+        state = tk.NORMAL if gradient_two_color_var.get() else tk.DISABLED
+        for button in color_swatches:
+            button.configure(state=state)
+
+    ttk.Checkbutton(
+        gradient_frame, text='A/B colours', variable=gradient_two_color_var,
+        command=update_gradient_color_mode,
+    ).grid(row=gradient_row, column=0, sticky='w', pady=(8, 2))
+    gradient_row += 1
+    swatch_frame = ttk.Frame(gradient_frame)
+    swatch_frame.grid(row=gradient_row, column=0, sticky='ew')
+    swatch_frame.columnconfigure((0, 1), weight=1)
+
+    def choose_gradient_color(variable, button) -> None:
+        _, color = colorchooser.askcolor(color=variable.get(), parent=root)
+        if color:
+            variable.set(color)
+            button.configure(background=color, activebackground=color)
+
+    for column, (label, variable) in enumerate((
+        ('Colour A', gradient_color_a_var), ('Colour B', gradient_color_b_var)
+    )):
+        ttk.Label(swatch_frame, text=label).grid(row=0, column=column, sticky='w')
+        button = tk.Button(
+            swatch_frame, background=variable.get(), activebackground=variable.get(),
+            width=12, height=2, relief='flat',
+        )
+        button.configure(
+            command=lambda variable=variable, button=button: choose_gradient_color(variable, button)
+        )
+        button.grid(row=1, column=column, sticky='ew', padx=(0, 6))
+        color_swatches.append(button)
+    update_gradient_color_mode()
+    gradient_row += 1
+    ttk.Label(gradient_frame, text='Softness').grid(
+        row=gradient_row, column=0, sticky='w', pady=(8, 2)
+    )
+    gradient_row += 1
+    softness_frame = ttk.Frame(gradient_frame)
+    softness_frame.grid(row=gradient_row, column=0, sticky='ew')
+    softness_frame.columnconfigure(0, weight=1)
+    softness_scale = ttk.Scale(
+        softness_frame, from_=0.0, to=5.0, variable=gradient_softness_var, orient='horizontal'
+    )
+    softness_scale.grid(row=0, column=0, sticky='ew')
+    ttk.Label(softness_frame, textvariable=gradient_softness_text_var, width=5).grid(
+        row=0, column=1, padx=(6, 0)
+    )
+    ttk.Checkbutton(
+        softness_frame, text='Random', variable=gradient_softness_random_var,
+        command=lambda: softness_scale.configure(
+            state=tk.DISABLED if gradient_softness_random_var.get() else tk.NORMAL
+        ),
+    ).grid(row=0, column=2, padx=(6, 0))
+    bind_decimal_label(gradient_softness_var, gradient_softness_text_var, decimals=2)
     line_frame = ttk.Frame(style_specific_frame)
     line_frame.columnconfigure(0, weight=1)
     line_frame.columnconfigure(1, weight=1)
@@ -357,7 +431,9 @@ def launch_gui() -> int:
     ttk.Label(preview_frame, textvariable=status_var).pack(fill=tk.X, pady=(8, 0))
 
     def update_style_visibility(*_args) -> None:
-        for frame in (poly_frame, tess_frame, penrose_frame, spirograph_frame, line_frame):
+        for frame in (
+            poly_frame, tess_frame, penrose_frame, spirograph_frame, line_frame, gradient_frame
+        ):
             frame.pack_forget()
 
         style = style_var.get()
@@ -365,6 +441,7 @@ def launch_gui() -> int:
         show_tess = style in {"random", "mixed", "tessellation"}
         show_penrose = style in {"random", "mixed", "penrose"}
         show_spiro = style in {"random", "mixed", "spirograph"}
+        show_gradient = style in {'random', 'gradient'}
         show_line = style in {"random", "mixed", "geometric", "tiling", "tessellation", "hexmosaic", "rosette", "mandala", "spirograph", "penrose", "hyperbolic"}
 
         if show_poly:
@@ -373,6 +450,8 @@ def launch_gui() -> int:
             penrose_frame.pack(fill=tk.X, pady=(0, 10))
         if show_spiro:
             spirograph_frame.pack(fill=tk.X, pady=(0, 10))
+        if show_gradient:
+            gradient_frame.pack(fill=tk.X, pady=(0, 10))
         if show_line:
             line_frame.pack(fill=tk.X, pady=(0, 10))
         if show_tess:
@@ -382,7 +461,7 @@ def launch_gui() -> int:
             # hexmosaic is fixed hex mode; tess controls are not relevant.
             show_tess = False
 
-        if not show_poly and not show_tess and not show_penrose and not show_spiro and not show_line:
+        if not any((show_poly, show_tess, show_penrose, show_spiro, show_line, show_gradient)):
             mixed_hint.configure(text="No extra controls are needed for this style.")
         else:
             details = []
@@ -392,6 +471,8 @@ def launch_gui() -> int:
                 details.append("penrose")
             if show_spiro:
                 details.append("spirograph")
+            if show_gradient:
+                details.append('gradient')
             if show_line:
                 details.append("line")
             if show_tess:
@@ -421,6 +502,13 @@ def launch_gui() -> int:
             "square_octagon_gap_mode": gap_mode_var.get(),
             "tiling": tiling_var.get(),
             "spirograph_detail": spirograph_detail_var.get(),
+            'gradient_kind': gradient_kind_var.get(),
+            'gradient_shape': gradient_shape_var.get(),
+            'gradient_color_a': gradient_color_a_var.get() if gradient_two_color_var.get() else None,
+            'gradient_color_b': gradient_color_b_var.get() if gradient_two_color_var.get() else None,
+            'gradient_softness': (
+                'random' if gradient_softness_random_var.get() else float(gradient_softness_var.get())
+            ),
             "penrose_symmetry": penrose_symmetry_var.get(),
             "tess_outline_width": float(tess_outline_var.get()),
             "line_width": float(line_width_var.get()),
@@ -464,6 +552,11 @@ def launch_gui() -> int:
             "polyhedra_opacity": str(settings["polyhedra_opacity"]),
             "tiling": str(settings["tiling"]),
             "spirograph_detail": str(settings["spirograph_detail"]),
+            'gradient_kind': str(settings['gradient_kind']),
+            'gradient_shape': str(settings['gradient_shape']),
+            'gradient_color_a': settings['gradient_color_a'],
+            'gradient_color_b': settings['gradient_color_b'],
+            'gradient_softness': str(settings['gradient_softness']),
             "penrose_symmetry": str(settings["penrose_symmetry"]),
             "tess_outline_width": float(settings["tess_outline_width"]),
             "line_width": float(settings["line_width"]),

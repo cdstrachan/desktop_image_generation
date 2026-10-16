@@ -6,7 +6,7 @@ import secrets
 from pathlib import Path
 
 from .drawing import save_png
-from .generators import Style, render_wallpaper
+from .generators import GRADIENT_KINDS, GRADIENT_SHAPES, Style, render_wallpaper
 from .math3d import SolidName, all_solid_names
 from .palettes import PALETTES, Palette, all_pack_names, random_palette
 
@@ -20,7 +20,7 @@ SPIROGRAPH_DETAIL_MODES = ("random", "normal", "high", "extreme")
 
 
 def _style(value: str) -> Style:
-    allowed = {"random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "hexmosaic", "tessellation"}
+    allowed = {"random", "fractal", "tiling", "geometric", "polyhedra", "mixed", "penrose", "hyperbolic", "lowpoly", "crystal", "rosette", "mandala", "spirograph", "hexmosaic", "tessellation", "gradient"}
     if value not in allowed:
         raise argparse.ArgumentTypeError(f"style must be one of: {', '.join(sorted(allowed))}")
     return value  # type: ignore[return-value]
@@ -153,11 +153,43 @@ def _penrose_symmetry(value: str) -> int | str:
     return v
 
 
+def _gradient_softness(value: str) -> float | str:
+    if value.strip().lower() == 'random':
+        return 'random'
+    try:
+        softness = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError('Gradient softness must be random or 0..5.') from exc
+    if not 0.0 <= softness <= 5.0:
+        raise argparse.ArgumentTypeError('Gradient softness must be random or 0..5.')
+    return softness
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Generate procedural desktop wallpapers: fractals, geometric patterns, Islamic-inspired tiling, rosettes, mandalas, spirographs, generalized tessellations, Penrose-style tiling, hyperbolic tessellation, low-poly facets, crystal facets, and Platonic solids.")
     parser.add_argument("--width", "--screen-width", dest="width", type=int, default=2048, help="Screen width / image width in pixels. Default: 2048")
     parser.add_argument("--height", "--screen-height", dest="height", type=int, default=1152, help="Screen height / image height in pixels. Default: 1152")
-    parser.add_argument("--style", type=_style, default="random", help="random, fractal, tiling, geometric, polyhedra, penrose, hyperbolic, lowpoly, crystal, rosette, mandala, spirograph, tessellation, hexmosaic, or mixed")
+    parser.add_argument("--style", type=_style, default="random", help="random, gradient, fractal, tiling, geometric, polyhedra, penrose, hyperbolic, lowpoly, crystal, rosette, mandala, spirograph, tessellation, hexmosaic, or mixed")
+    parser.add_argument(
+        '--gradient-kind', choices=GRADIENT_KINDS, default='random',
+        help='For gradient: random, linear, radial, square, or waves. Default: random',
+    )
+    parser.add_argument(
+        '--gradient-shape', choices=GRADIENT_SHAPES, default='random',
+        help='For gradient: random, none, circles, squares, lines, rings, or mixed.',
+    )
+    parser.add_argument(
+        '--gradient-color-a', default=None,
+        help='Gradient start colour as #RRGGBB. Requires --gradient-color-b.',
+    )
+    parser.add_argument(
+        '--gradient-color-b', default=None,
+        help='Gradient end colour as #RRGGBB. Requires --gradient-color-a.',
+    )
+    parser.add_argument(
+        '--gradient-softness', type=_gradient_softness, default=1.0,
+        help='Gradient softness: random or 0..5 (0 = hard, 5 = very soft). Default: 1',
+    )
     parser.add_argument("--solid", type=_solid, default="random", help="For polyhedra: tetrahedron, cube, octahedron, icosahedron, dodecahedron, random, or mix")
     parser.add_argument("--tiling", type=_tiling, default="random", help="For tessellation: random, hex, square, triangle, square_octagon, square_octagon_triangles, trihexagonal, rhombille, or cairo. Default: random")
     parser.add_argument("--polyhedra-render", type=_poly_mode, default="random", help="For polyhedra: wire, solid, both, or random. Solid/both uses different palette colors on faces. Default: random")
@@ -214,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         seed = base_seed + i
         rng = random.Random(seed)
         palette = args.palette or random_palette(rng, args.palette_pack)
-        img = render_wallpaper(width=args.width, height=args.height, style=args.style, rng=rng, palette=palette, supersample=args.supersample, solid=args.solid, brightness=args.brightness, polyhedra_render=args.polyhedra_render, polyhedra_opacity=args.polyhedra_opacity, tiling=args.tiling, saturation=args.saturation, tess_outline_width=args.tess_outline_width, line_width=args.line_width, line_visibility=args.line_visibility, line_lightness=args.line_lightness, penrose_symmetry=args.penrose_symmetry, spirograph_detail=args.spirograph_detail, square_octagon_circle_mode=args.square_octagon_circle_mode, square_octagon_split_mode=args.square_octagon_split_mode, square_octagon_gap_mode=args.square_octagon_gap_mode)
+        img = render_wallpaper(width=args.width, height=args.height, style=args.style, rng=rng, palette=palette, supersample=args.supersample, solid=args.solid, brightness=args.brightness, polyhedra_render=args.polyhedra_render, polyhedra_opacity=args.polyhedra_opacity, tiling=args.tiling, saturation=args.saturation, tess_outline_width=args.tess_outline_width, line_width=args.line_width, line_visibility=args.line_visibility, line_lightness=args.line_lightness, penrose_symmetry=args.penrose_symmetry, spirograph_detail=args.spirograph_detail, square_octagon_circle_mode=args.square_octagon_circle_mode, square_octagon_split_mode=args.square_octagon_split_mode, square_octagon_gap_mode=args.square_octagon_gap_mode, gradient_kind=args.gradient_kind, gradient_shape=args.gradient_shape, gradient_color_a=args.gradient_color_a, gradient_color_b=args.gradient_color_b, gradient_softness=args.gradient_softness)
         out_path = numbered_path(args.out, i + 1, args.batch)
         save_png(img, str(out_path))
         print(f"saved={out_path} seed={seed} style={args.style} tiling={args.tiling} palette={palette.name} pack={palette.pack} solid={args.solid} polyhedra_render={args.polyhedra_render} polyhedra_opacity={args.polyhedra_opacity} brightness={args.brightness} saturation={args.saturation} tess_outline_width={args.tess_outline_width} line_width={args.line_width} line_visibility={args.line_visibility} line_lightness={args.line_lightness} spirograph_detail={args.spirograph_detail} penrose_symmetry={args.penrose_symmetry} square_octagon_circle_mode={args.square_octagon_circle_mode} square_octagon_split_mode={args.square_octagon_split_mode} square_octagon_gap_mode={args.square_octagon_gap_mode}")
